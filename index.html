@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kwara Poly QR Scanner</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📷</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+:root{--green:#059669;--green-light:#d1fae5;--red:#dc2626;--red-light:#fee2e2;--blue:#2563eb;--blue-light:#dbeafe;--gray:6;--shadow:0 4px 24px rgba(0,0,0,.12)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f3f4f6;min-height:100vh}
+.container{max-width:480px;margin:0 auto;padding:16px}
+.header{background:var(--green);color:#fff;padding:16px;text-align:center;border-radius:0 0 20px 20px}
+.header h1{font-size:20px;font-weight:700}
+.header p{font-size:13px;opacity:.9;margin-top:2px}
+.card{background:#fff;border-radius:16px;padding:20px;margin-top:16px;box-shadow:var(--shadow)}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tab{flex:1;padding:10px;text-align:center;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;background:#e5e7eb;color:#6b7280;transition:.2s}
+.tab.active{background:var(--green);color:#fff}
+.tab-content{display:none}
+.tab-content.active{display:block}
+#camera{width:100%;max-height:360px;border-radius:12px;background:#111;display:none;object-fit:cover}
+#camera.visible{display:block}
+.canvas-wrap{display:none}
+.scan-overlay{position:relative;margin-bottom:12px}
+.scan-overlay video{width:100%;border-radius:12px;display:block}
+.scan-overlay canvas{display:none}
+.scan-frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:200px;height:200px;border:3px solid rgba(255,255,255,.7);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.scan-frame .corner{position:absolute;width:20px;height:20px;border-color:#fff}
+.scan-frame .corner.tl{top:-3px;left:-3px;border-top:4px solid #fff;border-left:4px solid #fff;border-radius:4px 0 0 0}
+.scan-frame .corner.tr{top:-3px;right:-3px;border-top:4px solid #fff;border-right:4px solid #fff;border-radius:0 4px 0 0}
+.scan-frame .corner.bl{bottom:-3px;left:-3px;border-bottom:4px solid #fff;border-left:4px solid #fff;border-radius:0 0 0 4px}
+.scan-frame .corner.br{bottom:-3px;right:-3px;border-bottom:4px solid #fff;border-right:4px solid #fff;border-radius:0 0 4px 0}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;transition:.2s;text-align:center}
+.btn-green{background:var(--green);color:#fff}
+.btn-green:active{opacity:.85}
+.btn-blue{background:var(--blue);color:#fff}
+.btn-outline{background:transparent;border:2px solid var(--green);color:var(--green)}
+.btn-outline:active{background:var(--green-light)}
+input{width:100%;padding:14px;border:2px solid #e5e7eb;border-radius:10px;font-size:15px;outline:none;transition:.2s}
+input:focus{border-color:var(--green)}
+.input-group{margin-bottom:12px}
+.input-group label{display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:4px}
+.result-card{border-radius:12px;padding:20px;margin-top:16px;display:none}
+.result-card.visible{display:block}
+.result-card.valid{background:var(--green-light);border:2px solid var(--green)}
+.result-card.invalid{background:var(--red-light);border:2px solid var(--red)}
+.badge{display:inline-block;padding:6px 16px;border-radius:20px;font-size:13px;font-weight:700}
+.badge-valid{background:var(--green);color:#fff}
+.badge-invalid{background:var(--red);color:#fff}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.detail-item{padding:8px;background:rgba(255,255,255,.7);border-radius:8px}
+.detail-item .label{font-size:11px;color:#6b7280;text-transform:uppercase;font-weight:600}
+.detail-item .value{font-size:15px;font-weight:600;color:#111;margin-top:2px}
+.loading{text-align:center;padding:20px;color:#6b7280}
+.loading .spinner{width:32px;height:32px;border:4px solid #e5e7eb;border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.settings{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:100;display:none;align-items:center;justify-content:center}
+.settings.open{display:flex}
+.settings-inner{background:#fff;border-radius:20px;padding:24px;width:90%;max-width:420px;max-height:80vh;overflow-y:auto}
+.settings-inner h2{font-size:18px;margin-bottom:16px}
+.settings-inner .btn{margin-top:8px}
+.close-btn{float:right;background:none;border:none;font-size:24px;cursor:pointer;color:#6b7280;padding:4px}
+.status-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.status-dot.on{background:var(--green)}
+.status-dot.off{background:var(--red)}
+.status-text{font-size:13px;color:#6b7280;margin-top:6px;text-align:center}
+.config-link{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.2);border:none;color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;cursor:pointer}
+.config-link:active{background:rgba(255,255,255,.1)}
+.manual-hint{font-size:13px;color:#6b7280;margin-bottom:12px;line-height:1.5}
+.amount-large{font-size:28px;font-weight:800;color:var(--green)}
+.scan-btn-wrap{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;border:none;border-radius:30px;padding:10px 24px;font-size:14px;font-weight:600;cursor:pointer;box-shadow:var(--shadow);white-space:nowrap;z-index:10}
+.or-divider{text-align:center;color:#9ca3af;font-size:13px;margin:8px 0;position:relative}
+.or-divider::before,.or-divider::after{content:'';position:absolute;top:50%;width:42%;height:1px;background:#e5e7eb}
+.or-divider::before{left:0}
+.or-divider::after{right:0}
+</style>
+</head>
+<body>
+
+<div class="header" style="position:relative">
+  <h1>Kwara Poly QR Scanner</h1>
+  <p>Verify fee payment receipts</p>
+  <button class="config-link" onclick="openSettings()">⚙ Settings</button>
+</div>
+
+<div class="container">
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" data-tab="scan" onclick="switchTab('scan')">Scan QR</button>
+      <button class="tab" data-tab="manual" onclick="switchTab('manual')">Enter ID</button>
+    </div>
+
+    <!-- Scan Tab -->
+    <div id="tab-scan" class="tab-content active">
+      <div class="scan-overlay" id="scan-area">
+        <video id="camera" playsinline muted></video>
+        <div class="scan-frame" id="scan-frame">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+        </div>
+        <button class="scan-btn-wrap" id="scan-toggle" onclick="toggleCamera()">▶ Start Camera</button>
+      </div>
+      <div class="status-text" id="scan-status">Camera off</div>
+      <div class="or-divider">or</div>
+      <input type="text" id="manual-input-scan" placeholder="Type receipt ID..." style="margin-top:4px">
+      <button class="btn btn-green" style="margin-top:8px" onclick="lookupFromInput('manual-input-scan')">Verify Now</button>
+    </div>
+
+    <!-- Manual Tab -->
+    <div id="tab-manual" class="tab-content">
+      <p class="manual-hint">Enter the receipt number from the printed receipt or QR scan result.</p>
+      <input type="text" id="manual-input" placeholder="e.g. KWP/775866">
+      <button class="btn btn-green" style="margin-top:12px" onclick="lookupFromInput('manual-input')">Verify Receipt</button>
+    </div>
+
+    <!-- Server Status -->
+    <div id="server-status" style="display:flex;align-items:center;gap:6px;margin-top:12px;padding:8px 12px;background:#f9fafb;border-radius:8px;font-size:13px;color:#6b7280">
+      <span class="status-dot off" id="status-dot"></span>
+      <span id="status-label">Checking server...</span>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="result-card">
+    <div id="result-content"></div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="settings" id="settings-modal">
+  <div class="settings-inner">
+    <button class="close-btn" onclick="closeSettings()">✕</button>
+    <h2>Settings</h2>
+    <div class="input-group">
+      <label>Server URL</label>
+      <input type="url" id="server-url" placeholder="http://192.168.1.10:5000">
+      <p style="font-size:12px;color:#6b7280;margin-top:4px">The address of your Kwara Poly Fees server (e.g. LAN IP or tunnel URL)</p>
+    </div>
+    <div class="input-group">
+      <label>Preferred Camera</label>
+      <select id="camera-select" style="width:100%;padding:14px;border:2px solid #e5e7eb;border-radius:10px;font-size:15px;outline:none">
+        <option value="">Back Camera (default)</option>
+        <option value="front">Front Camera</option>
+      </select>
+    </div>
+    <button class="btn btn-green" onclick="saveSettings()">Save</button>
+  </div>
+</div>
+
+<canvas id="canvas" class="canvas-wrap"></canvas>
+
+<script>
+const CONFIG_KEY = 'kwara_scanner_config'
+const SERVER_KEY = 'kwara_scanner_server'
+
+let scanning = false
+let stream = null
+let animationId = null
+let scanTimer = null
+
+function getServerUrl() {
+  return localStorage.getItem(SERVER_KEY) || ''
+}
+
+function loadConfig() {
+  const url = getServerUrl()
+  document.getElementById('server-url').value = url
+  if (url) checkServer(url)
+  else setServerStatus(false, 'Server not configured')
+}
+
+function saveSettings() {
+  const url = document.getElementById('server-url').value.replace(/\/+$/, '')
+  const cam = document.getElementById('camera-select').value
+  localStorage.setItem(SERVER_KEY, url)
+  localStorage.setItem(CONFIG_KEY, JSON.stringify({camera: cam}))
+  closeSettings()
+  if (url) checkServer(url)
+  else setServerStatus(false, 'Server not configured')
+}
+
+function openSettings() {
+  document.getElementById('settings-modal').classList.add('open')
+  const cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}')
+  document.getElementById('server-url').value = getServerUrl()
+  document.getElementById('camera-select').value = cfg.camera || ''
+}
+
+function closeSettings() {
+  document.getElementById('settings-modal').classList.remove('open')
+}
+
+async function checkServer(url) {
+  setServerStatus(false, 'Checking...')
+  try {
+    const res = await fetch(url + '/api/receipt/test-nonexistent', {signal: AbortSignal.timeout(5000)})
+    setServerStatus(true, `Server reachable (${res.status})`)
+  } catch {
+    try {
+      const res = await fetch(url, {signal: AbortSignal.timeout(5000)})
+      setServerStatus(true, 'Server reachable')
+    } catch {
+      setServerStatus(false, 'Cannot reach server')
+    }
+  }
+}
+
+function setServerStatus(ok, msg) {
+  const dot = document.getElementById('status-dot')
+  const label = document.getElementById('status-label')
+  dot.className = 'status-dot ' + (ok ? 'on' : 'off')
+  label.textContent = msg
+}
+
+function switchTab(name) {
+  if (scanning) stopCamera()
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name))
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name))
+  if (name === 'scan') {
+    document.getElementById('scan-toggle').textContent = '▶ Start Camera'
+    document.getElementById('scan-frame').style.display = 'block'
+  }
+}
+
+async function toggleCamera() {
+  if (scanning) { stopCamera(); return }
+  await startCamera()
+}
+
+async function startCamera() {
+  const video = document.getElementById('camera')
+  const toggle = document.getElementById('scan-toggle')
+
+  try {
+    const cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}')
+    const facingMode = cfg.camera === 'front' ? 'user' : 'environment'
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode, width: {ideal: 640}, height: {ideal: 480}},
+      audio: false
+    })
+    video.srcObject = stream
+    video.classList.add('visible')
+    scanning = true
+    toggle.textContent = '■ Stop'
+    document.getElementById('scan-frame').style.display = 'block'
+    document.getElementById('scan-status').textContent = 'Scanning for QR code...'
+    runScanLoop()
+  } catch (err) {
+    document.getElementById('scan-status').textContent = 'Camera error: ' + err.message
+  }
+}
+
+function stopCamera() {
+  scanning = false
+  if (animationId) { cancelAnimationFrame(animationId); animationId = null }
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null }
+  const video = document.getElementById('camera')
+  video.srcObject = null
+  video.classList.remove('visible')
+  document.getElementById('scan-toggle').textContent = '▶ Start Camera'
+  document.getElementById('scan-frame').style.display = 'block'
+  document.getElementById('scan-status').textContent = 'Camera off'
+}
+
+function runScanLoop() {
+  const video = document.getElementById('camera')
+  const canvas = document.getElementById('canvas')
+  const ctx = canvas.getContext('2d')
+
+  function step() {
+    if (!scanning) return
+    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+      canvas.width = video.videoWidth
+      canvas.height = video.videoHeight
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+
+      if ('BarcodeDetector' in window) {
+        const detector = new BarcodeDetector({formats: ['qr_code']})
+        detector.detect(canvas).then(barcodes => {
+          if (barcodes.length > 0) {
+            onQRFound(barcodes[0].rawValue)
+            return
+          }
+          animationId = requestAnimationFrame(step)
+        }).catch(() => {
+          animationId = requestAnimationFrame(step)
+        })
+      } else {
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {inversionAttempts: 'dontInvert'})
+        if (code && code.data) {
+          onQRFound(code.data)
+          return
+        }
+        animationId = requestAnimationFrame(step)
+      }
+    } else {
+      animationId = requestAnimationFrame(step)
+    }
+  }
+  animationId = requestAnimationFrame(step)
+}
+
+function onQRFound(data) {
+  if (scanTimer) return
+  stopCamera()
+  document.getElementById('scan-status').textContent = 'QR found! Looking up...'
+
+  // Extract receipt ID from URL or raw text
+  let receiptId = data.trim()
+  try {
+    if (receiptId.startsWith('http://') || receiptId.startsWith('https://')) {
+      const url = new URL(receiptId)
+      const match = url.pathname.match(/\/p\/(.+)/)
+      if (match) receiptId = match[1]
+      else {
+        const idParam = url.searchParams.get('receipt_no') || url.searchParams.get('id')
+        if (idParam) receiptId = idParam
+      }
+    }
+  } catch {}
+
+  document.getElementById('manual-input-scan').value = receiptId
+  lookupReceipt(receiptId)
+}
+
+async function lookupFromInput(inputId) {
+  const input = document.getElementById(inputId)
+  const val = input.value.trim()
+  if (!val) return
+  lookupReceipt(val)
+}
+
+async function lookupReceipt(receiptId) {
+  const card = document.getElementById('result-card')
+  const content = document.getElementById('result-content')
+  card.className = 'result-card visible'
+  card.style.backgroundColor = '#fff'
+  card.style.borderColor = '#e5e7eb'
+  content.innerHTML = '<div class="loading"><div class="spinner"></div>Verifying...</div>'
+
+  const server = getServerUrl()
+  if (!server) {
+    content.innerHTML = `
+      <div style="text-align:center;padding:16px">
+        <div style="font-size:40px;margin-bottom:8px">⚙</div>
+        <p style="font-weight:600;color:#374151">Server not configured</p>
+        <p style="font-size:14px;color:#6b7280;margin-top:4px">Go to Settings and enter your server URL.</p>
+        <button class="btn btn-outline" style="margin-top:12px" onclick="openSettings()">Open Settings</button>
+      </div>`
+    return
+  }
+
+  try {
+    const res = await fetch(server + '/api/receipt/' + encodeURIComponent(receiptId), {
+      signal: AbortSignal.timeout(8000)
+    })
+    const data = await res.json()
+
+    if (data.valid) {
+      card.className = 'result-card visible valid'
+      content.innerHTML = `
+        <div style="text-align:center;margin-bottom:12px">
+          <span class="badge badge-valid">✓ VERIFIED</span>
+        </div>
+        <div style="text-align:center;margin-bottom:12px">
+          <span style="font-size:13px;color:#6b7280">Receipt #${data.receipt_no}</span>
+        </div>
+        <div style="text-align:center;margin-bottom:16px">
+          <span class="amount-large">${data.amount_formatted}</span>
+          <span style="display:block;font-size:13px;color:#6b7280;margin-top:2px">${data.fee_type}</span>
+        </div>
+        <div class="detail-grid">
+          <div class="detail-item">
+            <div class="label">Student</div>
+            <div class="value">${data.student_name}</div>
+          </div>
+          <div class="detail-item">
+            <div class="label">Matric</div>
+            <div class="value">${data.matric}</div>
+          </div>
+          <div class="detail-item">
+            <div class="label">Department</div>
+            <div class="value">${data.department}</div>
+          </div>
+          <div class="detail-item">
+            <div class="label">Level</div>
+            <div class="value">${data.level}</div>
+          </div>
+          <div class="detail-item">
+            <div class="label">Date Paid</div>
+            <div class="value">${data.date}</div>
+          </div>
+          <div class="detail-item">
+            <div class="label">Method</div>
+            <div class="value">${data.payment_method}</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;padding:12px;background:rgba(255,255,255,.6);border-radius:8px;font-size:13px;text-align:center;color:#6b7280">
+          ✅ This receipt has been verified against Kwara State Polytechnic records.
+        </div>
+        <button class="btn btn-blue" style="margin-top:12px" onclick="resetScan()">Scan Another</button>`
+    } else {
+      throw new Error(data.message || 'Receipt not found')
+    }
+  } catch (err) {
+    card.className = 'result-card visible invalid'
+    if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+      content.innerHTML = `
+        <div style="text-align:center;padding:16px">
+          <div style="font-size:48px;margin-bottom:8px">⏱</div>
+          <p style="font-weight:600;color:var(--red)">Request timed out</p>
+          <p style="font-size:14px;color:#6b7280;margin-top:4px">Could not reach the server. Check your connection and server URL.</p>
+          <button class="btn btn-outline" style="margin-top:12px;border-color:var(--red);color:var(--red)" onclick="resetScan()">Try Again</button>
+        </div>`
+    } else {
+      content.innerHTML = `
+        <div style="text-align:center;padding:16px">
+          <span class="badge badge-invalid">✗ INVALID</span>
+          <p style="font-size:15px;color:#374151;margin-top:12px">${err.message || 'Receipt not found in records.'}</p>
+          <p style="font-size:13px;color:#6b7280;margin-top:4px">Receipt ID: ${receiptId}</p>
+          <button class="btn btn-outline" style="margin-top:12px;border-color:var(--red);color:var(--red)" onclick="resetScan()">Scan Another</button>
+        </div>`
+    }
+  }
+}
+
+function resetScan() {
+  document.getElementById('result-card').className = 'result-card'
+  document.getElementById('result-content').innerHTML = ''
+  document.getElementById('scan-toggle').style.display = 'block'
+  switchTab('scan')
+}
+
+// Init
+loadConfig()
+</script>
+</body>
+</html>
